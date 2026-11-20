@@ -202,18 +202,32 @@ class BookingCartController extends Controller
                                 $staffId = $sub['staffId'];
                                 $startDateTime = \Carbon\Carbon::createFromFormat('Y-m-d H:i', $dateVal . ' ' . $timeVal);
                                 
+                                $requestedBranchId = (int) ($data['branch'] ?? 0);
+                                $isHomeBooking = $requestedBranchId === 0;
+
                                 $booking = new Booking();
-                                if ($data['branch'] != 0) {
+                                if (! $isHomeBooking) {
                                     $booking->note = 'العميل: ' . $user->first_name .
                                         '، الجوال: ' .  $user->mobile .
                                         '، الخدمة: ' . $subId;
                                 } else {
-                                    $booking->note =  'اسم العميل ' . $data['customerName'] . 'رقم العميل ' . $data['mobileNo'] . 'الحي ' . $data['neighborhood'] ;
-                                    $booking->location       =  $data['locationInput'];
+                                    $booking->note = 'نوع الحجز: منزلي' .
+                                        ' - اسم العميل ' . ($data['customerName'] ?? '') .
+                                        ' - رقم العميل ' . ($data['mobileNo'] ?? '') .
+                                        ' - الحي ' . ($data['neighborhood'] ?? '');
+                                    $booking->location       =  $data['locationInput'] ?? null;
                                 }
+
+                                // Home bookings arrive with branch = 0. A booking with branch_id = 0
+                                // is excluded from every branch-filtered calendar view and the edit
+                                // form can't preselect a branch, so attach it to the employee's branch.
+                                $bookingBranchId = $isHomeBooking
+                                    ? $this->resolveEmployeeBranchId((int) $staffId)
+                                    : $requestedBranchId;
+
                                 $booking->start_date_time = $startDateTime;
                                 $booking->user_id         = $user->id;
-                                $booking->branch_id       = $data['branch'] ?? 1;
+                                $booking->branch_id       = $bookingBranchId > 0 ? $bookingBranchId : 1;
                                 $booking->created_by      = $user->id;
                                 $booking->status          = 'pending';
                                 $booking->payment_type    =  $btn_value;
