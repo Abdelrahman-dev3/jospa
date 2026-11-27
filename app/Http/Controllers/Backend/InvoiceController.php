@@ -9,6 +9,7 @@ use App\Models\Invoice;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 use Modules\Booking\Models\BookingService;
+use Modules\Product\Models\OrderItem;
 
 class InvoiceController extends Controller
 {
@@ -18,39 +19,156 @@ class InvoiceController extends Controller
         $this->middleware('permission:delete_invoice')->only(['destroy']);
     }
 
+    public const PER_PAGE_OPTIONS = [10, 25, 50, 100];
+
     public function index(Request $request)
     {
         $module_action = 'List';
         $module_title  = 'Invoice Cards';
 
-        $query = Invoice::query()->with('user');
+        $perPage = (int) $request->get('per_page', self::PER_PAGE_OPTIONS[0]);
+        if (!in_array($perPage, self::PER_PAGE_OPTIONS, true)) {
+            $perPage = self::PER_PAGE_OPTIONS[0];
+        }
 
-        $this->applyFilters($query, $request);
+        // استعلام الفلاتر الأساسي (بدون ترتيب) — يُستخدم للإحصائيات وللصفحة الحالية
+        $filteredQuery = Invoice::query();
+        $this->applyFilters($filteredQuery, $request);
+
+        // الإحصائيات تُحسب على جميع النتائج المطابقة للفلاتر وليس الصفحة الحالية فقط
+        $stats = $this->calculateStats(clone $filteredQuery);
 
         $sortBy = $request->get('sort_by', 'created_at');
         $sortDir = in_array(strtolower($request->get('sort_dir', 'desc')), ['asc', 'desc']) ? strtolower($request->get('sort_dir', 'desc')) : 'desc';
 
-        if ($sortBy === 'customer_invoices_count') {
-            $invoices = $query->get();
-            $userInvoiceCounts = Invoice::select('user_id')
-                ->selectRaw('COUNT(*) as total')
-                ->groupBy('user_id')
-                ->pluck('total', 'user_id');
+        $query = (clone $filteredQuery)->with('user');
 
-            $invoices = $invoices->sortBy(function ($inv) use ($userInvoiceCounts) {
-                return (int) ($userInvoiceCounts[$inv->user_id] ?? 1);
-            }, SORT_REGULAR, $sortDir === 'desc')->values();
+        if ($sortBy === 'customer_invoices_count') {
+            $query->orderBy(
+                Invoice::query()
+                    ->from('invoices as invoice_counts')
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('invoice_counts.user_id', 'invoices.user_id'),
+                $sortDir
+            );
         } elseif (in_array($sortBy, ['final_total', 'discount_amount', 'id'])) {
-            $invoices = $query->orderBy($sortBy, $sortDir)->get();
+            $query->orderBy($sortBy, $sortDir);
         } else {
-            $invoices = $query->orderBy('created_at', $sortDir)->get();
+            $query->orderBy('created_at', $sortDir);
         }
 
-        $invoices->each(function (Invoice $invoice) {
-            $invoice->setAttribute('display_total', $this->resolveInvoiceDisplayTotal($invoice));
+        // ترتيب ثانوي ثابت حتى لا تتكرر أو تختفي فواتير بين الصفحات
+        if ($sortBy !== 'id') {
+            $query->orderBy('id', $sortDir);
+        }
+
+        $invoices = $query->paginate($perPage)->withQueryString();
+
+        // إذا كانت الصفحة المطلوبة بعد آخر صفحة، انتقل إلى آخر صفحة مع الحفاظ على الفلاتر
+        if ($invoices->isEmpty() && $invoices->currentPage() > 1 && $invoices->total() > 0) {
+            return redirect()->to($invoices->url($invoices->lastPage()));
+        }
+
+        $pageTotals = $this->resolveDisplayTotals($invoices->getCollection());
+        $invoices->getCollection()->each(function (Invoice $invoice) use ($pageTotals) {
+            $invoice->setAttribute('display_total', $pageTotals[$invoice->id] ?? (float) ($invoice->final_total ?? 0));
         });
 
-        return view('backend.invoice.index_datatable', compact('module_action', 'invoices', 'module_title'));
+        $perPageOptions = self::PER_PAGE_OPTIONS;
+
+        return view('backend.invoice.index_datatable', compact('module_action', 'invoices', 'module_title', 'stats', 'perPage', 'perPageOptions'));
+    }
+
+    /**
+     * إحصائيات جميع الفواتير المطابقة للفلاتر (تُعالج على دفعات لتوفير الذاكرة).
+     */
+    private function calculateStats(\Illuminate\Database\Eloquent\Builder $query): array
+    {
+        $stats = ['count' => 0, 'revenue' => 0.0, 'discount' => 0.0, 'tax' => 0.0];
+
+        $query->setEagerLoads([])
+            ->select(['id', 'final_total', 'discount_amount', 'taxs_service', 'cart_ids', 'gift_ids', 'product_ids'])
+            ->chunkById(1000, function ($chunk) use (&$stats) {
+                $totals = $this->resolveDisplayTotals($chunk);
+                foreach ($chunk as $invoice) {
+                    $stats['count']++;
+                    $stats['revenue']  += $totals[$invoice->id] ?? (float) ($invoice->final_total ?? 0);
+                    $stats['discount'] += (float) ($invoice->discount_amount ?? 0);
+                    $stats['tax']      += (float) ($invoice->taxs_service ?? 0);
+                }
+            });
+
+        return $stats;
+    }
+
+    /**
+     * يحسب الإجمالي المعروض لمجموعة فواتير باستعلامات مجمّعة
+     * (3 استعلامات لكل دفعة بدلاً من استعلامات لكل فاتورة).
+     *
+     * @return array<int, float> invoice_id => display_total
+     */
+    private function resolveDisplayTotals(\Illuminate\Support\Collection $invoices): array
+    {
+        $bookingIdsByInvoice = [];
+        $giftIdsByInvoice    = [];
+        $groupIdsByInvoice   = [];
+
+        foreach ($invoices as $invoice) {
+            $bookingIdsByInvoice[$invoice->id] = array_values(array_unique($this->normalizeIds($invoice->cart_ids ?? [])));
+            $giftIdsByInvoice[$invoice->id]    = array_values(array_unique($this->normalizeIds($invoice->gift_ids ?? [])));
+            $groupIdsByInvoice[$invoice->id]   = array_values(array_unique($this->normalizeIds($invoice->product_ids ?? [])));
+        }
+
+        $allBookingIds = array_values(array_unique(array_merge([], ...array_values($bookingIdsByInvoice))));
+        $allGiftIds    = array_values(array_unique(array_merge([], ...array_values($giftIdsByInvoice))));
+        $allGroupIds   = array_values(array_unique(array_merge([], ...array_values($groupIdsByInvoice))));
+
+        $bookingSubtotals = empty($allBookingIds) ? collect() : BookingService::query()
+            ->whereIn('booking_id', $allBookingIds)
+            ->groupBy('booking_id')
+            ->selectRaw('booking_id, SUM(GREATEST(COALESCE(service_price, 0) - COALESCE(discount_amount, 0), 0)) as subtotal')
+            ->pluck('subtotal', 'booking_id');
+
+        $giftSubtotals = empty($allGiftIds) ? collect() : GiftCard::query()
+            ->whereIn('id', $allGiftIds)
+            ->pluck('subtotal', 'id');
+
+        $groupSubtotals = empty($allGroupIds) ? collect() : OrderItem::query()
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->whereIn('orders.order_group_id', $allGroupIds)
+            ->groupBy('orders.order_group_id')
+            ->selectRaw('orders.order_group_id as group_id, SUM(COALESCE(order_items.total_price, COALESCE(order_items.unit_price, 0) * COALESCE(order_items.qty, 1))) as subtotal')
+            ->pluck('subtotal', 'group_id');
+
+        $totals = [];
+        foreach ($invoices as $invoice) {
+            $subtotal = 0.0;
+            foreach ($bookingIdsByInvoice[$invoice->id] as $id) {
+                $subtotal += (float) ($bookingSubtotals[$id] ?? 0);
+            }
+            foreach ($giftIdsByInvoice[$invoice->id] as $id) {
+                $subtotal += (float) ($giftSubtotals[$id] ?? 0);
+            }
+            foreach ($groupIdsByInvoice[$invoice->id] as $id) {
+                $subtotal += (float) ($groupSubtotals[$id] ?? 0);
+            }
+
+            $storedTotal = (float) ($invoice->final_total ?? 0);
+
+            if ($subtotal <= 0) {
+                $totals[$invoice->id] = $storedTotal;
+                continue;
+            }
+
+            $computedTotal = max(
+                $subtotal + (float) ($invoice->taxs_service ?? 0) - (float) ($invoice->discount_amount ?? 0),
+                0
+            );
+
+            $totals[$invoice->id] = max($storedTotal, $computedTotal);
+        }
+
+        return $totals;
     }
 
     public function export(Request $request)
@@ -205,52 +323,6 @@ class InvoiceController extends Controller
                 ->pluck('user_id');
             $query->whereIn('user_id', $userIds);
         }
-    }
-
-    private function resolveInvoiceDisplayTotal(Invoice $invoice): float
-    {
-        $storedTotal     = (float) ($invoice->final_total ?? 0);
-        $computedSubtotal = $this->resolveInvoiceLineSubtotal($invoice);
-
-        if ($computedSubtotal <= 0) {
-            return $storedTotal;
-        }
-
-        $computedTotal = max(
-            $computedSubtotal
-            + (float) ($invoice->taxs_service ?? 0)
-            - (float) ($invoice->discount_amount ?? 0),
-            0
-        );
-
-        return max($storedTotal, $computedTotal);
-    }
-
-    private function resolveInvoiceLineSubtotal(Invoice $invoice): float
-    {
-        $bookingIds = $this->normalizeIds($invoice->cart_ids ?? []);
-        $giftIds    = $this->normalizeIds($invoice->gift_ids ?? []);
-
-        $bookingSubtotal = empty($bookingIds)
-            ? 0.0
-            : (float) BookingService::query()
-                ->whereIn('booking_id', $bookingIds)
-                ->get()
-                ->sum(fn (BookingService $service) => max(
-                    (float) ($service->service_price ?? 0) - (float) ($service->discount_amount ?? 0),
-                    0
-                ));
-
-        $giftSubtotal = empty($giftIds)
-            ? 0.0
-            : (float) GiftCard::query()
-                ->whereIn('id', $giftIds)
-                ->sum('subtotal');
-
-        $productSubtotal = (float) $invoice->productItems
-            ->sum(fn ($item) => (float) ($item->total_price ?? (((float) ($item->unit_price ?? 0)) * ((int) ($item->qty ?? 1)))));
-
-        return $bookingSubtotal + $giftSubtotal + $productSubtotal;
     }
 
     private function normalizeIds(array|string|null $value): array

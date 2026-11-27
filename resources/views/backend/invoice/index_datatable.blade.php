@@ -409,10 +409,11 @@ use App\Models\GiftCard;
 
 @section('content')
 @php
-    $invoiceCount = $invoices->count();
-    $totalRevenue = $invoices->sum('display_total');
-    $totalDiscount = $invoices->sum('discount_amount');
-    $totalTax = $invoices->sum('taxs_service');
+    // الإحصائيات محسوبة على جميع النتائج المطابقة للفلاتر (وليس الصفحة الحالية فقط)
+    $invoiceCount = $stats['count'];
+    $totalRevenue = $stats['revenue'];
+    $totalDiscount = $stats['discount'];
+    $totalTax = $stats['tax'];
 @endphp
 <div class="card invoice-dashboard">
     <div class="card-body">
@@ -425,7 +426,7 @@ use App\Models\GiftCard;
                 <div class="hero-stats">
                     <div class="stat-card">
                         <div class="stat-label">{{ __('invoice.invoices') }}</div>
-                        <div class="stat-value">{{ $invoiceCount }}</div>
+                        <div class="stat-value">{{ number_format($invoiceCount) }}</div>
                     </div>
                     <div class="stat-card">
                         <div class="stat-label">{{ __('invoice.revenue') }}</div>
@@ -445,6 +446,7 @@ use App\Models\GiftCard;
 
         {{-- ======= Ù†Ù…ÙˆØ°Ø¬ Ø§Ù„ÙÙ„Ø§ØªØ± Ø§Ù„Ù…ØªÙ‚Ø¯Ù…Ø© ======= --}}
         <form method="GET" action="" id="filterForm" class="invoice-filter">
+            <input type="hidden" name="per_page" id="filterPerPage" value="{{ $perPage }}">
             {{-- صف 1: بحث أساسي --}}
             <div class="row g-2 mb-2">
                 <div class="col-md-3">
@@ -552,7 +554,7 @@ use App\Models\GiftCard;
                         <i class="fas fa-undo me-1"></i>{{ __('messages.reset') }}
                     </button>
                     @hasPermission('view_invoice')
-                    <a href="{{ route('app.invoice.export') . '?' . http_build_query(request()->except(['_token'])) }}"
+                    <a href="{{ route('app.invoice.export') . '?' . http_build_query(request()->except(['_token', 'page', 'per_page'])) }}"
                        class="btn btn-export px-4"
                        title="{{ __('invoice.export_title') }}">
                         <i class="fas fa-file-excel me-1"></i> {{ __('invoice.export_excel') }}
@@ -756,12 +758,14 @@ use App\Models\GiftCard;
                 <div class="invoice-empty">{{ __('invoice.no_invoices') }}</div>
             @endforelse
         </div>
+
+        @include('backend.invoice.partials.pagination', ['paginator' => $invoices, 'perPage' => $perPage, 'perPageOptions' => $perPageOptions])
     </div>
 </div>
 <script>
     document.getElementById('resetButton').addEventListener('click', function () {
         const form = document.getElementById('filterForm');
-        form.querySelectorAll('input').forEach(function (el) { el.value = ''; });
+        form.querySelectorAll('input:not([name="per_page"])').forEach(function (el) { el.value = ''; });
         form.querySelectorAll('select').forEach(function (el) { el.selectedIndex = 0; });
         form.submit();
     });

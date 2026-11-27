@@ -64,4 +64,10 @@ return [
     'service_discount'       => 'خصم الخدمة',
     'gateway_discount'       => 'خصم بوابة الدفع',
     'no_invoices'            => 'لا توجد فواتير.',
+    'pagination_nav'         => 'تنقل صفحات الفواتير',
+    'pagination_show'        => 'عرض',
+    'pagination_entries'     => 'مدخلات',
+    'pagination_showing'     => 'عرض :from إلى :to من أصل :total مدخلات',
+    'pagination_prev'        => 'السابق',
+    'pagination_next'        => 'التالي',
 ];

@@ -64,4 +64,10 @@ return [
     'service_discount'       => 'Service Discount',
     'gateway_discount'       => 'Payment Gateway Discount',
     'no_invoices'            => 'No invoices found.',
+    'pagination_nav'         => 'Invoices pagination',
+    'pagination_show'        => 'Show',
+    'pagination_entries'     => 'entries',
+    'pagination_showing'     => 'Showing :from to :to of :total entries',
+    'pagination_prev'        => 'Previous',
+    'pagination_next'        => 'Next',
 ];
