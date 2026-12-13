@@ -47,6 +47,8 @@
           <small class="text-muted">{{ $t('service.booking_hours_hint') }}</small>
         </div>
 
+        <BranchBookingHoursField v-model="branch_booking_hours"></BranchBookingHoursField>
+
 
         <div class="form-group">
           <label class="form-label" for="category_id">{{ $t('service.lbl_category') }} <span class="text-danger">*</span> </label>
@@ -135,6 +137,7 @@ import { EDIT_URL, STORE_URL, UPDATE_URL, CATEGORY_LIST,SERVICES_UNIQUE_CHECK } 
 import { useField, useForm } from 'vee-validate'
 import { useI18n } from 'vue-i18n'
 import InputField from '@/vue/components/form-elements/InputField.vue'
+import BranchBookingHoursField from '@/vue/components/form-elements/BranchBookingHoursField.vue'
 
 import { useModuleId, useRequest, useOnOffcanvasHide } from '@/helpers/hooks/useCrudOpration'
 import * as yup from 'yup'
@@ -227,6 +230,7 @@ const defaultData = () => {
     sub_category_id: '',
     booking_start_time: '',
     booking_end_time: '',
+    branch_booking_hours: [],
     feature_image: null,
     custom_fields_data: {}
   }
@@ -277,6 +281,7 @@ const setFormData = (data) => {
       sub_category_id: data.sub_category_id,
       booking_start_time: data.booking_start_time ? String(data.booking_start_time).slice(0, 5) : '',
       booking_end_time: data.booking_end_time ? String(data.booking_end_time).slice(0, 5) : '',
+      branch_booking_hours: Array.isArray(data.branch_booking_hours) ? data.branch_booking_hours : [],
       feature_image: data.feature_image,
       custom_fields_data: data.custom_field_data
     }
@@ -386,6 +391,7 @@ const { value: category_id } = useField('category_id')
 const { value: sub_category_id } = useField('sub_category_id')
 const { value: booking_start_time } = useField('booking_start_time')
 const { value: booking_end_time } = useField('booking_end_time')
+const { value: branch_booking_hours } = useField('branch_booking_hours')
 const { value: feature_image } = useField('feature_image')
 const { value: custom_fields_data } = useField('custom_fields_data')
 
@@ -427,6 +433,7 @@ const IS_SUBMITED = ref(false)
     IS_SUBMITED.value = true; // Disable the save button and show loading spinner
 
   values.custom_fields_data = JSON.stringify(values.custom_fields_data);
+  values.branch_booking_hours = JSON.stringify(values.branch_booking_hours || []);
 
   if (currentId.value > 0) {
     updateRequest({ url: UPDATE_URL, id: currentId.value, body: values, type: 'file' })

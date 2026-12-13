@@ -4,6 +4,7 @@ namespace Modules\Category\Http\Controllers\Backend;
 
 use App\Authorizable;
 use App\Http\Controllers\Controller;
+use App\Models\BranchBookingHour;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Modules\Category\Http\Requests\CategoryRequest;
@@ -429,9 +430,18 @@ class CategoriesController extends Controller
         }else {
             $request['name'] = ['ar' => $request->name, 'en' => $request->name];
         }
-        $data = $request->except('feature_image');
+        $data = $request->except('feature_image', 'branch_booking_hours');
+
+        $branchHours = BranchBookingHour::parseRequest($request->input('branch_booking_hours'));
+        if ($branchHours && $branchHours['errors']) {
+            return response()->json(['message' => implode(' ', $branchHours['errors']), 'status' => false], 200);
+        }
 
         $query = Category::create($data);
+
+        if ($branchHours) {
+            BranchBookingHour::syncFor('category_id', (int) $query->id, $branchHours['rows']);
+        }
 
         if ($request->custom_fields_data) {
             $query->updateCustomFieldData(json_decode($request->custom_fields_data));
@@ -480,6 +490,7 @@ class CategoriesController extends Controller
 
         $data['feature_image'] = $data->feature_image;
         $data['category_name'] = $data->mainCategory->name ?? null;
+        $data['branch_booking_hours'] = BranchBookingHour::rowsFor('category_id', (int) $data->id);
 
         return response()->json(['data' => $data, 'status' => true]);
     }
@@ -500,9 +511,18 @@ class CategoriesController extends Controller
         }
         $query = Category::findOrFail($id);
 
-        $data = $request->except('feature_image');
+        $data = $request->except('feature_image', 'branch_booking_hours');
+
+        $branchHours = BranchBookingHour::parseRequest($request->input('branch_booking_hours'));
+        if ($branchHours && $branchHours['errors']) {
+            return response()->json(['message' => implode(' ', $branchHours['errors']), 'status' => false], 200);
+        }
 
         $query->update($data);
+
+        if ($branchHours) {
+            BranchBookingHour::syncFor('category_id', (int) $query->id, $branchHours['rows']);
+        }
 
         if ($request->custom_fields_data) {
             $query->updateCustomFieldData(json_decode($request->custom_fields_data));

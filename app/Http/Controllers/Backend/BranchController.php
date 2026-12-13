@@ -94,6 +94,21 @@ class BranchController extends Controller
         return response()->json($query);
     }
 
+    /**
+     * Plain [{id, name}] list of all branches, used by the "booking hours per branch"
+     * field in the service and category forms.
+     */
+    public function simple_list()
+    {
+        $list = Branch::query()
+            ->orderBy('id')
+            ->get(['id', 'name'])
+            ->map(fn (Branch $branch) => ['id' => $branch->id, 'name' => (string) $branch->name])
+            ->values();
+
+        return response()->json($list);
+    }
+
     public function bulk_action(Request $request)
     {
         $ids = explode(',', $request->rowIds);

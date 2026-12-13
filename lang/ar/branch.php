@@ -69,4 +69,12 @@ return [
     'enter_latitutude' => 'أدخل خط العرض',
     'enter_logtitude' => 'أدخل خط الطول',
     'lbl_update_at' => 'تاريخ التحديث',
+    // Branch calendar color & booking hours per branch
+    'lbl_calendar_color' => 'لون الفرع في التقويم',
+    'lbl_use_calendar_color' => 'تمييز حجوزات الفرع بلون موحد',
+    'calendar_color_hint' => 'عند التفعيل تظهر كل حجوزات الفرع في التقويم بهذا اللون بدلًا من لون القسم.',
+    'lbl_branch_booking_hours' => 'ساعات حجز مختلفة حسب الفرع',
+    'select_branch_for_hours' => 'اختر الفرع',
+    'add_branch_booking_hours' => 'إضافة ساعات لفرع',
+    'branch_booking_hours_hint' => 'ساعات الفرع تتقدّم على الساعات العامة أعلاه. الفروع غير المضافة تتبع الساعات العامة.',
 ];

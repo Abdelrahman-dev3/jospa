@@ -82,6 +82,8 @@
               <small class="text-muted">{{$t('category.booking_hours_hint')}}</small>
             </div>
 
+            <BranchBookingHoursField v-model="branch_booking_hours"></BranchBookingHoursField>
+
             <div v-for="field in customefield" :key="field.id">
               <FormElement v-model="custom_fields_data" :name="field.name" :label="field.label" :type="field.type" :required="field.required" :options="field.value"  :field_id="field.id"  ></FormElement>
             </div>
@@ -151,6 +153,7 @@ import { buildMultiSelectObject } from '@/helpers/utilities'
 import FormHeader from '@/vue/components/form-elements/FormHeader.vue'
 import FormFooter from '@/vue/components/form-elements/FormFooter.vue'
 import InputField from '@/vue/components/form-elements/InputField.vue'
+import BranchBookingHoursField from '@/vue/components/form-elements/BranchBookingHoursField.vue'
 import FormElement from '@/helpers/custom-field/FormElement.vue'
 
 
@@ -277,6 +280,7 @@ const defaultData = () => {
     calendar_color: '#BF9456',
     booking_start_time: '',
     booking_end_time: '',
+    branch_booking_hours: [],
     feature_image: null,
     custom_fields_data: {
     }
@@ -317,6 +321,7 @@ const setFormData = (data) => {
       calendar_color: data.calendar_color || '#BF9456',
       booking_start_time: data.booking_start_time ? String(data.booking_start_time).slice(0, 5) : '',
       booking_end_time: data.booking_end_time ? String(data.booking_end_time).slice(0, 5) : '',
+      branch_booking_hours: Array.isArray(data.branch_booking_hours) ? data.branch_booking_hours : [],
       feature_image: data.feature_image,
       custom_fields_data: data.custom_field_data
     }
@@ -389,6 +394,7 @@ const { value: is_online } = useField('is_online')
 const { value: calendar_color } = useField('calendar_color')
 const { value: booking_start_time } = useField('booking_start_time')
 const { value: booking_end_time } = useField('booking_end_time')
+const { value: branch_booking_hours } = useField('branch_booking_hours')
 const { value: is_visible } = useField('is_visible')
 const { value: feature_image } = useField('feature_image')
 const { value: custom_fields_data } = useField('custom_fields_data')
@@ -400,6 +406,7 @@ const formSubmit = handleSubmit((values) => {
   IS_SUBMITED.value = true
   values.name = JSON.stringify(values.name); 
   values.custom_fields_data = JSON.stringify(values.custom_fields_data)
+  values.branch_booking_hours = JSON.stringify(values.branch_booking_hours || [])
   if (currentId.value > 0) {
     updateRequest({ url: UPDATE_URL, id: currentId.value, body: values, type: 'file' }).then((res) => reset_datatable_close_offcanvas(res))
   } else {

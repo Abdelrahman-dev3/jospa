@@ -76,6 +76,11 @@ class GiftCard extends Model
             return $this->creditAmount() > 0;
         }
 
+        return $this->shouldNotifyRecipient();
+    }
+
+    public function shouldNotifyRecipient(): bool
+    {
         return in_array($this->delivery_method, ['electronic_card', 'email', 'بطاقة الكترونية'], true);
     }
 

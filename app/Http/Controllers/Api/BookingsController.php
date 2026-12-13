@@ -200,7 +200,8 @@ public function getAvailableTimes(Request $request ,$date, $staffId)
     $categoryWindow = \App\Services\CategoryBookingHoursService::clampWorkingWindow(
         $serviceId,
         $workingConfig['start_time'],
-        $workingConfig['end_time']
+        $workingConfig['end_time'],
+        $branchId
     );
     if (!$categoryWindow) {
         return response()->json([]);

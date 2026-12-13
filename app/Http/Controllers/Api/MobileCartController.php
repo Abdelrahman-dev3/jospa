@@ -98,10 +98,10 @@ class MobileCartController extends Controller
                 $serviceId = (int) $subService['id'];
                 $startDateTime = \Carbon\Carbon::createFromFormat('Y-m-d H:i', $subService['date'] . ' ' . $subService['time']);
                 $duration = (int) (\Modules\Service\Models\Service::whereKey($serviceId)->value('duration_min') ?: ($subService['duration'] ?? 0));
-                if (! \App\Services\CategoryBookingHoursService::allows($serviceId, $startDateTime, $duration)) {
+                if (! \App\Services\CategoryBookingHoursService::allows($serviceId, $startDateTime, $duration, $branchId)) {
                     return response()->json([
                         'success' => false,
-                        'message' => \App\Services\CategoryBookingHoursService::rejectionMessage($serviceId),
+                        'message' => \App\Services\CategoryBookingHoursService::rejectionMessage($serviceId, $branchId),
                     ], 422);
                 }
             }

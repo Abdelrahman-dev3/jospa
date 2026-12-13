@@ -66,4 +66,12 @@ return [
     // Added: missing dashboard translations
     'available_dates' => 'Available dates',
     'lbl_update_at' => 'Updated At',
+    // Branch calendar color & booking hours per branch
+    'lbl_calendar_color' => 'Branch color on calendar',
+    'lbl_use_calendar_color' => 'Show branch bookings in one color',
+    'calendar_color_hint' => 'When enabled, all bookings of this branch use this color on the calendar instead of the category color.',
+    'lbl_branch_booking_hours' => 'Different booking hours per branch',
+    'select_branch_for_hours' => 'Select branch',
+    'add_branch_booking_hours' => 'Add hours for a branch',
+    'branch_booking_hours_hint' => 'Branch hours take priority over the general hours above. Branches not listed follow the general hours.',
 ];

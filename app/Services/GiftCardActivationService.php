@@ -100,7 +100,7 @@ class GiftCardActivationService
 
     private function shouldNotifyRecipient(GiftCard $giftCard): bool
     {
-        return in_array($giftCard->delivery_method, ['electronic_card', 'email', 'بطاقة الكترونية'], true);
+        return $giftCard->shouldNotifyRecipient();
     }
 
     private function requiresReference(GiftCard $giftCard): bool

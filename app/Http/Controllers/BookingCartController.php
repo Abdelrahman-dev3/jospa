@@ -173,10 +173,10 @@ class BookingCartController extends Controller
                         ], 422);
                     }
 
-                    if (! \App\Services\CategoryBookingHoursService::allows($slotData['service_id'], $slotData['start_date_time'], $slotData['duration'])) {
+                    if (! \App\Services\CategoryBookingHoursService::allows($slotData['service_id'], $slotData['start_date_time'], $slotData['duration'], (int) ($data['branch'] ?? 0))) {
                         return response()->json([
                             'success' => false,
-                            'message' => \App\Services\CategoryBookingHoursService::rejectionMessage($slotData['service_id']),
+                            'message' => \App\Services\CategoryBookingHoursService::rejectionMessage($slotData['service_id'], (int) ($data['branch'] ?? 0)),
                         ], 422);
                     }
 

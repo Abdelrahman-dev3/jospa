@@ -203,7 +203,7 @@ class GiftCardRecipientWhatsAppService
 
     private function isElectronicCard(GiftCard $giftCard): bool
     {
-        return in_array($giftCard->delivery_method, ['electronic_card', 'email', 'بطاقة الكترونية'], true);
+        return $giftCard->shouldNotifyRecipient();
     }
 
     private function buildGiftDetails(GiftCard $giftCard): array

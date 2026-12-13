@@ -270,7 +270,7 @@ public function index_list(Request $request)
         $employeeName = $value->employee->full_name ?? '';
         $statusTitle = $statusList[$value->booking->status]['title'] ?? $value->booking->status;
         $statusColor = $statusList[$value->booking->status]['color_hex'] ?? '#BF9456';
-        $categoryColor = $this->resolvePackageCategoryColor($value);
+        $categoryColor = $this->resolveBookingCalendarColor($value->booking, $this->resolvePackageCategoryColor($value));
         $eventColor = $this->resolveCalendarEventColor($value->booking->status, $categoryColor, $statusColor);
         $createdByName = optional($value->booking->createdUser)->full_name ?? default_user_name();
 
@@ -590,6 +590,12 @@ public function index_list(Request $request)
             if ($homeBookingColor) {
                 return $homeBookingColor;
             }
+        }
+
+        // One color per branch: when the branch has a calendar color it wins over the category color.
+        $branchColor = $this->normalizeCalendarColor(optional(optional($booking)->branch)->calendar_color);
+        if ($branchColor) {
+            return $branchColor;
         }
 
         return $this->normalizeCalendarColor($fallbackCategoryColor);

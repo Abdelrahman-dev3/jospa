@@ -4,6 +4,7 @@ namespace Modules\Service\Http\Controllers\Backend;
 
 use App\Authorizable;
 use App\Http\Controllers\Controller;
+use App\Models\BranchBookingHour;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -395,10 +396,19 @@ class ServicesController extends Controller
         }else {
             $request['name'] = ['ar' => $request->name, 'en' => $request->name];
         }
-        $data = $request->except('feature_image');
+        $data = $request->except('feature_image', 'branch_booking_hours');
         $userId = Auth()->user()->id;
 
+        $branchHours = BranchBookingHour::parseRequest($request->input('branch_booking_hours'));
+        if ($branchHours && $branchHours['errors']) {
+            return response()->json(['message' => implode(' ', $branchHours['errors']), 'status' => false], 200);
+        }
+
         $query = Service::create($data);
+
+        if ($branchHours) {
+            BranchBookingHour::syncFor('service_id', (int) $query->id, $branchHours['rows']);
+        }
         if (auth()->user()->hasAnyRole(['manager'])) {
             $branch_id = auth()->user()->branch->id;
             ServiceBranches::create([
@@ -461,6 +471,7 @@ class ServicesController extends Controller
         $data['custom_field_data'] = collect($custom_field_data->custom_fields_data)
             ->filter(fn ($value) => $value !== null)
             ->toArray();
+        $data['branch_booking_hours'] = BranchBookingHour::rowsFor('service_id', (int) $data->id);
 
         return response()->json(['data' => $data, 'status' => true]);
     }
@@ -481,7 +492,15 @@ class ServicesController extends Controller
         }
         $data = Service::findOrFail($id);
 
-        $request_data = $request->except('feature_image');
+        $request_data = $request->except('feature_image', 'branch_booking_hours');
+
+        $branchHours = BranchBookingHour::parseRequest($request->input('branch_booking_hours'));
+        if ($branchHours && $branchHours['errors']) {
+            return response()->json(['message' => implode(' ', $branchHours['errors']), 'status' => false], 200);
+        }
+        if ($branchHours) {
+            BranchBookingHour::syncFor('service_id', (int) $data->id, $branchHours['rows']);
+        }
 
         if ($data->default_price !== floatval($request_data['default_price'])) {
             ServiceBranches::where('service_id', $id)->update(['service_price' => $data->default_price]);

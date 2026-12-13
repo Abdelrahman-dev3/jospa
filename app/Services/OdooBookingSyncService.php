@@ -926,6 +926,17 @@ class OdooBookingSyncService
                             }
                         }
 
+                        // Keep the PDF available for collection, but only deliver electronic gifts.
+                        if (! $matchingGiftCard->shouldNotifyRecipient()) {
+                            Log::info('Skipping Odoo gift card notifications for non-electronic delivery.', [
+                                'invoice_id' => $invoice->id,
+                                'gift_card_id' => $matchingGiftCard->id,
+                                'delivery_method' => $matchingGiftCard->delivery_method,
+                            ]);
+
+                            continue;
+                        }
+
                         $recipientPhone = $matchingGiftCard?->recipient_phone;
                         $recipientName = $matchingGiftCard?->recipient_name ?? 'عزيزنا/عزيزتنا';
                         $senderName = $matchingGiftCard?->sender_name ?? $buyerName;

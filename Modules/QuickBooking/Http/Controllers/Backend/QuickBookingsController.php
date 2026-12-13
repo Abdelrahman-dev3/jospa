@@ -54,8 +54,9 @@ class QuickBookingsController extends Controller
         $slots = $this->getSlots($data['date'], $day, $data['branch_id'], $serviceDuration, $data['employee_id']);
 
         // Category booking window (e.g. Massage only at night).
-        if ($service && \App\Services\CategoryBookingHoursService::windowForService((int) $service->id)) {
-            $slots = array_values(array_filter($slots, function ($slot) use ($service, $serviceDuration) {
+        $slotBranchId = (int) ($data['branch_id'] ?? 0);
+        if ($service && \App\Services\CategoryBookingHoursService::windowForService((int) $service->id, $slotBranchId)) {
+            $slots = array_values(array_filter($slots, function ($slot) use ($service, $serviceDuration, $slotBranchId) {
                 if (empty($slot['value'])) {
                     return true;
                 }
@@ -63,7 +64,8 @@ class QuickBookingsController extends Controller
                 return \App\Services\CategoryBookingHoursService::allows(
                     (int) $service->id,
                     \Carbon\Carbon::parse($slot['value']),
-                    (int) $serviceDuration
+                    (int) $serviceDuration,
+                    $slotBranchId
                 );
             }));
         }

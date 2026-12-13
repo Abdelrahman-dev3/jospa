@@ -336,6 +336,7 @@
                     Route::group(['prefix' => 'branch', 'as' => 'branch.'], function () {
                         Route::controller(BranchController::class)->group(function () {
                             Route::get('index_list', 'index_list')->name('index_list');
+                            Route::get('simple_list', 'simple_list')->name('simple_list');
                             Route::get('assign/{id}', 'assign_list')->name('assign_list');
                             Route::post('assign/{id}', 'assign_update')->name('assign_update');
                             Route::get('index_data', 'index_data')->name('index_data');

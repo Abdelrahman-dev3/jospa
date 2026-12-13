@@ -78,6 +78,21 @@
               <span class="text-danger">{{ errors['contact_number'] }}</span>
             </div>
             <InputField class="col-md-6" :is-required="true" :label="$t('branch.lbl_contact_email')" :placeholder="$t('branch.enter_email')" v-model="contact_email" :error-message="errors.contact_email" :error-messages="errorMessages['contact_email']"></InputField>
+            <div class="form-group col-md-6">
+              <label class="form-label" for="branch-calendar-color">{{ $t('branch.lbl_calendar_color') }}</label>
+              <div class="d-flex align-items-center gap-3">
+                <div class="form-check form-switch mb-0">
+                  <input class="form-check-input" id="branch-use-calendar-color" type="checkbox" v-model="use_calendar_color" />
+                  <label class="form-check-label" for="branch-use-calendar-color">{{ $t('branch.lbl_use_calendar_color') }}</label>
+                </div>
+                <input v-if="use_calendar_color" id="branch-calendar-color" type="color" class="form-control form-control-color" v-model="calendar_color" />
+              </div>
+              <small class="text-muted d-block">{{ $t('branch.calendar_color_hint') }}</small>
+              <span class="text-danger">{{ errors.calendar_color }}</span>
+              <ul v-if="errorMessages['calendar_color']" class="text-danger">
+                <li v-for="err in errorMessages['calendar_color']" :key="err">{{ err }}</li>
+              </ul>
+            </div>
             <InputField class="col-md-6" :is-required="true" :label="$t('branch.lbl_shop_number')" :placeholder="$t('branch.enter_landmark')" v-model="address_line_1" :error-message="errors['address.address_line_1']" :error-messages="errorMessages['address_line_1']"></InputField>
             <InputField class="col-md-6" :label="$t('branch.lbl_landmark')" :placeholder="$t('branch.enter_nearby')" v-model="address_line_2" :error-message="errors['address.address_line_2']" :error-messages="errorMessages['address_line_2']"></InputField>
             <div class="col-md-3 form-group">
@@ -319,6 +334,8 @@ const { value: manager_id } = useField('manager_id')
 const { value: service_id } = useField('service_id')
 const { value: category_ids } = useField('category_ids')
 const { value: contact_email } = useField('contact_email')
+const { value: use_calendar_color } = useField('use_calendar_color')
+const { value: calendar_color } = useField('calendar_color')
 const { value: contact_number } = useField('contact_number')
 const { value: feature_image } = useField('feature_image')
 const { value: description } = useField('description')
@@ -399,6 +416,8 @@ const defaultData = () => {
       },
     contact_email:'',
     contact_number:'',
+    use_calendar_color: false,
+    calendar_color: '#BF9456',
     feature_image: null,
     address: {
       postal_code: '',
@@ -443,6 +462,8 @@ const setFormData = (data) => {
       name: parsedName,
       contact_email:data.contact_email,
       contact_number: normalizePhoneValue(data.contact_number),
+      use_calendar_color: !!data.calendar_color,
+      calendar_color: data.calendar_color || '#BF9456',
       feature_image: data.feature_image,
       address: {
         postal_code: data.address.postal_code,
@@ -523,7 +544,10 @@ const formSubmit = handleSubmit((values) => {
   //   values.custom_fields_data = JSON.stringify(values.custom_fields_data)
   //   console.log(values.custom_fields_data );
   // }
-  values.name = JSON.stringify(values.name); 
+  values.name = JSON.stringify(values.name);
+  // Branch calendar color: empty = calendar falls back to the category colors.
+  values.calendar_color = values.use_calendar_color ? values.calendar_color : ''
+  delete values.use_calendar_color
   if (props.customefield.length > 0) {
     const plainCustomFieldsData = JSON.parse(JSON.stringify(values.custom_fields_data));
     values.custom_fields_data = JSON.stringify(plainCustomFieldsData);
