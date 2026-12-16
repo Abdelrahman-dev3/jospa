@@ -577,7 +577,10 @@ class UrPayPaymentStrategy extends BasePaymentStrategy
             'resource_key_fingerprint' => $this->fingerprintUrPaySecret((string) config('urpay.token')),
         ]);
 
+        $connectTimeout = max(1, (int) config('urpay.checkout_connect_timeout', 20));
         $response = Http::acceptJson()
+            ->connectTimeout($connectTimeout)
+            ->timeout(max(30, $connectTimeout + 10))
             ->asJson()
             ->withHeaders([
                 'X-FORWARDED-FOR' => $this->buildForwardedForHeader(request()),
@@ -1433,6 +1436,10 @@ class UrPayPaymentStrategy extends BasePaymentStrategy
 
     protected function presentableErrorMessage(\Throwable $e): string
     {
+        if ($e instanceof \Illuminate\Http\Client\ConnectionException) {
+            return 'تعذر الاتصال ببوابة الدفع. يرجى التحقق من حالة الحجز قبل إعادة المحاولة.';
+        }
+
         $message = trim($e->getMessage());
 
         if ($message === '') {

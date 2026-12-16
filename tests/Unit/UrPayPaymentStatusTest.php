@@ -9,6 +9,17 @@ use ReflectionMethod;
 
 class UrPayPaymentStatusTest extends TestCase
 {
+    public function test_connection_failure_hides_gateway_details(): void
+    {
+        $method = new ReflectionMethod(UrPayPaymentStrategy::class, 'presentableErrorMessage');
+        $error = new \Illuminate\Http\Client\ConnectionException('cURL error 28: Connection timed out for https://example.com');
+        $message = $method->invoke(new UrPayPaymentStrategy(), $error);
+
+        $this->assertStringContainsString('تعذر الاتصال', $message);
+        $this->assertStringNotContainsString('cURL', $message);
+        $this->assertStringNotContainsString('example.com', $message);
+    }
+
     public function test_it_accepts_decrypted_captured_payload_as_success(): void
     {
         $this->assertSame('success', $this->resolveCallbackStatus([], ['result' => 'CAPTURED']));
