@@ -2,7 +2,9 @@
 
 return [
     'base_url' => env('URPAY_BASE_URL'),
-    'checkout_connect_timeout' => (int) env('URPAY_CHECKOUT_CONNECT_TIMEOUT', 20),
+    'checkout_connect_timeout' => filter_var(env('URPAY_CHECKOUT_CONNECT_TIMEOUT', 20), FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 1, 'default' => 20],
+    ]),
     'create_order_path' => env('URPAY_CREATE_ORDER_PATH'),
     'verify_order_path' => env('URPAY_VERIFY_ORDER_PATH'),
     'token' => env('URPAY_TOKEN'),

@@ -5,6 +5,9 @@ namespace App\Services\Payment\Strategies;
 use App\Models\User;
 use App\Services\Payment\PaymentCalculatorService;
 use App\Services\Payment\PaymentSubMethodsService;
+use GuzzleHttp\Exception\ConnectException;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -40,7 +43,12 @@ class UrPayPaymentStrategy extends BasePaymentStrategy
         try {
             $checkout = $this->createCheckoutRequest($request, $remainingAmount, $data, $merchantUrls);
         } catch (\Throwable $e) {
-            $this->markPaymentAttemptFailed($data['attempt_id'] ?? null, $e->getMessage());
+            $message = $e->getMessage();
+            if ($e instanceof ConnectionException) {
+                $this->logCheckoutConnectionFailure($e, $data['attempt_id'] ?? null);
+                $message = $this->presentableErrorMessage($e);
+            }
+            $this->markPaymentAttemptFailed($data['attempt_id'] ?? null, $message);
             if (! $this->wantsJson($request)) {
                 session()->forget('urpay_payment');
             }
@@ -398,6 +406,32 @@ class UrPayPaymentStrategy extends BasePaymentStrategy
         ]);
     }
 
+    private function checkoutClient(): PendingRequest
+    {
+        $connectTimeout = (int) config('urpay.checkout_connect_timeout', 20);
+
+        return Http::acceptJson()->asJson()
+            ->connectTimeout($connectTimeout)
+            ->timeout(max(30, $connectTimeout + 10));
+    }
+
+    private function logCheckoutConnectionFailure(ConnectionException $error, ?int $attemptId): void
+    {
+        $cause = $error->getPrevious();
+        $context = $cause instanceof ConnectException ? $cause->getHandlerContext() : [];
+        $path = trim((string) config('urpay.create_order_path'), '/');
+
+        Log::warning('URPAY checkout connection failed.', [
+            'attempt_id' => $attemptId,
+            'mode' => $this->isHostedGatewayConfiguration($path) ? 'hosted' : 'api',
+            'host' => parse_url((string) config('urpay.base_url'), PHP_URL_HOST),
+            'connect_timeout' => config('urpay.checkout_connect_timeout', 20),
+            'curl' => array_intersect_key($context, array_flip([
+                'errno', 'namelookup_time', 'connect_time', 'appconnect_time', 'starttransfer_time', 'total_time',
+            ])),
+        ]);
+    }
+
     private function createCheckoutRequest(Request $request, float $amount, array $data, array $merchantUrls): array
     {
         $user = auth()->user();
@@ -467,7 +501,7 @@ class UrPayPaymentStrategy extends BasePaymentStrategy
             'platform' => $request->get('platform', 'web'),
         ];
 
-        $http = Http::acceptJson()->asJson();
+        $http = $this->checkoutClient();
         $token = trim((string) config('urpay.token'));
         if ($token !== '') {
             $http = $http->withToken($token);
@@ -577,11 +611,7 @@ class UrPayPaymentStrategy extends BasePaymentStrategy
             'resource_key_fingerprint' => $this->fingerprintUrPaySecret((string) config('urpay.token')),
         ]);
 
-        $connectTimeout = max(1, (int) config('urpay.checkout_connect_timeout', 20));
-        $response = Http::acceptJson()
-            ->connectTimeout($connectTimeout)
-            ->timeout(max(30, $connectTimeout + 10))
-            ->asJson()
+        $response = $this->checkoutClient()
             ->withHeaders([
                 'X-FORWARDED-FOR' => $this->buildForwardedForHeader(request()),
             ])
@@ -1436,7 +1466,7 @@ class UrPayPaymentStrategy extends BasePaymentStrategy
 
     protected function presentableErrorMessage(\Throwable $e): string
     {
-        if ($e instanceof \Illuminate\Http\Client\ConnectionException) {
+        if ($e instanceof ConnectionException) {
             return 'تعذر الاتصال ببوابة الدفع. يرجى التحقق من حالة الحجز قبل إعادة المحاولة.';
         }
 
